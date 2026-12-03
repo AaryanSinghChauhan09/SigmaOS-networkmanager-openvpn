@@ -1,7 +1,7 @@
-// SPDX-License-Identifier: MIT
+// SPDX-License-Identifier: GPL-3.0-or-later
 // SigmaOS-networkmanager-openvpn - OpenVPN NetworkManager Plugin component
 // OpenVPN plugin for SigmaOS NetworkManager,
-// inspired by Arch's networkmanager-openvpn package.
+// SigmaOS-native component's networkmanager-openvpn package.
 
 use std::collections::HashMap;
 use std::fmt;
