@@ -106,8 +106,15 @@ pub enum VpnState {
 }
 
 impl VpnState {
-    pub fn is_connected(&self) -> bool { *self == Self::Connected }
-    pub fn is_active(&self) -> bool { matches!(self, Self::Connecting | Self::Connected | Self::Disconnecting) }
+    pub fn is_connected(&self) -> bool {
+        *self == Self::Connected
+    }
+    pub fn is_active(&self) -> bool {
+        matches!(
+            self,
+            Self::Connecting | Self::Connected | Self::Disconnecting
+        )
+    }
 }
 
 /// OpenVPN connection configuration
@@ -182,12 +189,16 @@ impl OpenVpnConfig {
         }
         if self.auth_type == AuthType::Password {
             if self.username.is_none() || self.password.is_none() {
-                return Err(VpnError::InvalidConfig("username and password required for password auth".into()));
+                return Err(VpnError::InvalidConfig(
+                    "username and password required for password auth".into(),
+                ));
             }
         }
         if self.auth_type == AuthType::Certificate {
             if self.cert_path.is_none() || self.key_path.is_none() || self.ca_path.is_none() {
-                return Err(VpnError::InvalidConfig("certificate, key, and CA required for certificate auth".into()));
+                return Err(VpnError::InvalidConfig(
+                    "certificate, key, and CA required for certificate auth".into(),
+                ));
             }
         }
         Ok(())
@@ -364,7 +375,11 @@ impl OpenVpnManager {
     }
 
     /// Save a VPN profile
-    pub fn save_profile(&self, name: impl Into<String>, config: OpenVpnConfig) -> Result<(), VpnError> {
+    pub fn save_profile(
+        &self,
+        name: impl Into<String>,
+        config: OpenVpnConfig,
+    ) -> Result<(), VpnError> {
         config.validate()?;
         self.profiles.lock().unwrap().insert(name.into(), config);
         Ok(())
@@ -387,28 +402,40 @@ impl OpenVpnManager {
 
     /// Connect using a saved profile
     pub fn connect(&self, name: &str) -> Result<VpnConnection, VpnError> {
-        let config = self.load_profile(name)
+        let config = self
+            .load_profile(name)
             .ok_or_else(|| VpnError::ProfileNotFound(name.to_string()))?;
         let mut conn = VpnConnection::new(name, config);
         conn.connect()?;
         let conn_clone = conn.clone();
-        self.connections.lock().unwrap().insert(conn.id.clone(), conn);
+        self.connections
+            .lock()
+            .unwrap()
+            .insert(conn.id.clone(), conn);
         Ok(conn_clone)
     }
 
     /// Connect with explicit config
-    pub fn connect_with_config(&self, name: &str, config: OpenVpnConfig) -> Result<VpnConnection, VpnError> {
+    pub fn connect_with_config(
+        &self,
+        name: &str,
+        config: OpenVpnConfig,
+    ) -> Result<VpnConnection, VpnError> {
         let mut conn = VpnConnection::new(name, config);
         conn.connect()?;
         let conn_clone = conn.clone();
-        self.connections.lock().unwrap().insert(conn.id.clone(), conn);
+        self.connections
+            .lock()
+            .unwrap()
+            .insert(conn.id.clone(), conn);
         Ok(conn_clone)
     }
 
     /// Disconnect a connection
     pub fn disconnect(&self, conn_id: &str) -> Result<(), VpnError> {
         let mut conns = self.connections.lock().unwrap();
-        let conn = conns.get_mut(conn_id)
+        let conn = conns
+            .get_mut(conn_id)
             .ok_or_else(|| VpnError::ConnectionNotFound(conn_id.to_string()))?;
         conn.disconnect();
         Ok(())
@@ -426,7 +453,8 @@ impl OpenVpnManager {
 
     /// Get active connections
     pub fn active_connections(&self) -> Vec<VpnConnection> {
-        self.list_connections().into_iter()
+        self.list_connections()
+            .into_iter()
             .filter(|c| c.is_connected())
             .collect()
     }
@@ -438,11 +466,16 @@ impl OpenVpnManager {
 }
 
 impl Default for OpenVpnManager {
-    fn default() -> Self { Self::new() }
+    fn default() -> Self {
+        Self::new()
+    }
 }
 
 fn now_ms() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_millis() as u64
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default()
+        .as_millis() as u64
 }
 
 #[derive(Debug)]
