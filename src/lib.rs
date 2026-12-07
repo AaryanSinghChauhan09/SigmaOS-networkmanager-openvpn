@@ -13,7 +13,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 // ============================================================================
 
 /// VPN connection type
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum VpnType {
     /// OpenVPN (TCP)
     OpenVpnTcp,
@@ -40,7 +40,7 @@ impl VpnType {
 }
 
 /// VPN encryption/cipher
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Cipher {
     /// AES-256-GCM
     Aes256Gcm,
@@ -67,7 +67,7 @@ impl Cipher {
 }
 
 /// VPN authentication type
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AuthType {
     /// Username/password
     Password,
@@ -118,7 +118,7 @@ impl VpnState {
 }
 
 /// OpenVPN connection configuration
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct OpenVpnConfig {
     /// VPN type (TCP/UDP)
     pub vpn_type: VpnType,
@@ -177,6 +177,119 @@ impl OpenVpnConfig {
             persist_tun: true,
             config_file: None,
         }
+    }
+
+    /// Parse an OpenVPN `.ovpn` config file.
+    ///
+    /// Handles `key value` and `key=value` directives, `#`/`;` comments,
+    /// and the common remote/proto/cipher/auth/cert/persist directives.
+    /// Unknown directives are ignored for forward compatibility.
+    /// Does not require credentials — `auth-user-pass` profiles are
+    /// stored and prompted for at connect time.
+    pub fn from_config(text: &str) -> Result<Self, VpnError> {
+        let mut cfg = Self::new("", 0);
+        let mut have_remote = false;
+        let mut saw_auth_user_pass = false;
+        let mut saw_cert = false;
+
+        for raw in text.lines() {
+            let line = strip_ovpn_comment(raw).trim();
+            if line.is_empty() {
+                continue;
+            }
+            // `key value` or `key=value`; key is up to first space or '='.
+            let (key, rest) = split_directive(line);
+            let rest = rest.trim();
+            match key {
+                "proto" => {
+                    cfg.proto = rest.to_string();
+                    cfg.vpn_type = match rest {
+                        "tcp" | "tcp-client" | "tcp4" | "tcp6" => VpnType::OpenVpnTcp,
+                        _ => VpnType::OpenVpnUdp,
+                    };
+                }
+                "remote" => {
+                    if !have_remote {
+                        let mut it = rest.split_whitespace();
+                        if let Some(host) = it.next() {
+                            cfg.remote = host.to_string();
+                            cfg.port = it
+                                .next()
+                                .and_then(|p| p.parse().ok())
+                                .unwrap_or_else(|| default_port(&cfg.proto));
+                            have_remote = true;
+                        }
+                    }
+                }
+                "cipher" => {
+                    if let Some(c) = parse_cipher(rest) {
+                        cfg.cipher = c;
+                    }
+                }
+                "data-ciphers" => {
+                    // Modern directive: comma-separated, first is preferred.
+                    if let Some(first) = rest.split(',').next() {
+                        if let Some(c) = parse_cipher(first.trim()) {
+                            cfg.cipher = c;
+                        }
+                    }
+                }
+                "auth-user-pass" => {
+                    saw_auth_user_pass = true;
+                    cfg.auth_type = AuthType::Password;
+                }
+                "auth" if rest == "none" => {
+                    cfg.auth_type = AuthType::Psk;
+                }
+                "cert" => {
+                    saw_cert = true;
+                    cfg.cert_path = Some(rest.to_string());
+                }
+                "key" => {
+                    cfg.key_path = Some(rest.to_string());
+                }
+                "ca" | "capath" => {
+                    if rest != "capath" {
+                        cfg.ca_path = Some(rest.to_string());
+                    }
+                }
+                "tls-auth" | "tls-crypt" => {
+                    cfg.tls_auth_path = Some(rest.to_string());
+                }
+                "tls-client" => {}
+                "redirect-gateway" => {
+                    cfg.redirect_all = true;
+                }
+                "comp-lzo" => {
+                    cfg.comp_lzo = !matches!(rest, "no" | "0" | "false");
+                }
+                "persist-key" => cfg.persist_key = true,
+                "persist-tun" => cfg.persist_tun = true,
+                "verb"
+                | "client"
+                | "dev"
+                | "resolv-retry"
+                | "nobind"
+                | "explicit-exit-notify"
+                | "remote-cert-tls" => {}
+                _ => {}
+            }
+        }
+
+        if saw_cert && cfg.key_path.is_some() {
+            cfg.auth_type = AuthType::Certificate;
+        } else if saw_auth_user_pass {
+            cfg.auth_type = AuthType::Password;
+        } else if cfg.cert_path.is_some() {
+            cfg.auth_type = AuthType::Certificate;
+        }
+
+        if !have_remote {
+            return Err(VpnError::InvalidConfig(
+                "no remote directive in config".into(),
+            ));
+        }
+        Ok(cfg)
     }
 
     /// Validate configuration
@@ -385,6 +498,12 @@ impl OpenVpnManager {
         Ok(())
     }
 
+    /// Save a profile without validation — used when importing `.ovpn`
+    /// files whose credentials are supplied at connect time.
+    pub fn import_profile(&self, name: impl Into<String>, config: OpenVpnConfig) {
+        self.profiles.lock().unwrap().insert(name.into(), config);
+    }
+
     /// Load a VPN profile
     pub fn load_profile(&self, name: &str) -> Option<OpenVpnConfig> {
         self.profiles.lock().unwrap().get(name).cloned()
@@ -463,11 +582,78 @@ impl OpenVpnManager {
     pub fn any_connected(&self) -> bool {
         !self.active_connections().is_empty()
     }
+
+    /// Persist saved profiles to a JSON file.
+    pub fn save_to(&self, path: &std::path::Path) -> Result<(), VpnError> {
+        let profiles = self.profiles.lock().unwrap();
+        let json = serde_json::to_string_pretty(&*profiles)
+            .map_err(|e| VpnError::InvalidConfig(format!("serialize: {e}")))?;
+        std::fs::write(path, json)
+            .map_err(|e| VpnError::InvalidConfig(format!("write {}: {e}", path.display())))
+    }
+
+    /// Load saved profiles from a JSON file (replaces current profiles).
+    pub fn load_from(&self, path: &std::path::Path) -> Result<(), VpnError> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| VpnError::InvalidConfig(format!("read {}: {e}", path.display())))?;
+        let profiles: HashMap<String, OpenVpnConfig> = serde_json::from_str(&text)
+            .map_err(|e| VpnError::InvalidConfig(format!("parse {}: {e}", path.display())))?;
+        *self.profiles.lock().unwrap() = profiles;
+        Ok(())
+    }
 }
 
 impl Default for OpenVpnManager {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+/// Strip `#` or `;` comments (OpenVPN allows both; quotes are rare but
+/// handled for safety).
+fn strip_ovpn_comment(line: &str) -> &str {
+    let mut in_d = false;
+    for (i, c) in line.char_indices() {
+        match c {
+            '"' => in_d = !in_d,
+            '#' | ';' if !in_d => return &line[..i],
+            _ => {}
+        }
+    }
+    line
+}
+
+/// Split a directive into (key, rest) at the first whitespace or '='.
+fn split_directive(line: &str) -> (&str, &str) {
+    for (i, c) in line.char_indices() {
+        if c.is_whitespace() || c == '=' {
+            return (
+                line[..i].trim(),
+                line[i..].trim_start_matches(|c: char| c.is_whitespace() || c == '='),
+            );
+        }
+    }
+    (line, "")
+}
+
+/// Default port for a proto string.
+fn default_port(proto: &str) -> u16 {
+    if proto.starts_with("tcp") {
+        443
+    } else {
+        1194
+    }
+}
+
+/// Map an OpenVPN cipher name to our enum.
+fn parse_cipher(name: &str) -> Option<Cipher> {
+    match name.to_ascii_uppercase().replace('_', "-").as_str() {
+        "AES-256-GCM" => Some(Cipher::Aes256Gcm),
+        "AES-128-GCM" => Some(Cipher::Aes128Gcm),
+        "AES-256-CBC" => Some(Cipher::Aes256Cbc),
+        "AES-128-CBC" => Some(Cipher::Aes128Cbc),
+        "NONE" => Some(Cipher::None),
+        _ => None,
     }
 }
 
