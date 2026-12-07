@@ -184,22 +184,22 @@ impl OpenVpnConfig {
         if self.remote.is_empty() {
             return Err(VpnError::InvalidConfig("remote address required".into()));
         }
-        if self.port == 0 || self.port > 65535 {
+        if self.port == 0 {
             return Err(VpnError::InvalidConfig("invalid port".into()));
         }
-        if self.auth_type == AuthType::Password {
-            if self.username.is_none() || self.password.is_none() {
-                return Err(VpnError::InvalidConfig(
-                    "username and password required for password auth".into(),
-                ));
-            }
+        if self.auth_type == AuthType::Password
+            && (self.username.is_none() || self.password.is_none())
+        {
+            return Err(VpnError::InvalidConfig(
+                "username and password required for password auth".into(),
+            ));
         }
-        if self.auth_type == AuthType::Certificate {
-            if self.cert_path.is_none() || self.key_path.is_none() || self.ca_path.is_none() {
-                return Err(VpnError::InvalidConfig(
-                    "certificate, key, and CA required for certificate auth".into(),
-                ));
-            }
+        if self.auth_type == AuthType::Certificate
+            && (self.cert_path.is_none() || self.key_path.is_none() || self.ca_path.is_none())
+        {
+            return Err(VpnError::InvalidConfig(
+                "certificate, key, and CA required for certificate auth".into(),
+            ));
         }
         Ok(())
     }
@@ -207,8 +207,8 @@ impl OpenVpnConfig {
     /// Generate OpenVPN config file content
     pub fn to_config(&self) -> String {
         let mut cfg = String::new();
-        cfg.push_str(&format!("client\n"));
-        cfg.push_str(&format!("dev tun\n"));
+        cfg.push_str("client\n");
+        cfg.push_str("dev tun\n");
         cfg.push_str(&format!("proto {}\n", self.proto));
         cfg.push_str(&format!("remote {} {}\n", self.remote, self.port));
         cfg.push_str(&format!("cipher {}\n", self.cipher.as_str().to_lowercase()));
@@ -228,7 +228,7 @@ impl OpenVpnConfig {
 
         match self.auth_type {
             AuthType::Password => {
-                cfg.push_str(&format!("auth-user-pass\n"));
+                cfg.push_str("auth-user-pass\n");
                 if let Some(u) = &self.username {
                     cfg.push_str(&format!("# username: {}\n", u));
                 }
@@ -461,7 +461,7 @@ impl OpenVpnManager {
 
     /// Check if any VPN is connected
     pub fn any_connected(&self) -> bool {
-        self.active_connections().len() > 0
+        !self.active_connections().is_empty()
     }
 }
 
@@ -602,7 +602,7 @@ mod tests {
     fn test_vpn_types() {
         assert_eq!(VpnType::OpenVpnUdp.as_str(), "openvpn-udp");
         assert_eq!(VpnType::OpenVpnTcp.as_str(), "openvpn-tcp");
-        assert_eq!(VpnState::Connected.is_connected(), true);
-        assert_eq!(VpnState::Disconnected.is_connected(), false);
+        assert!(VpnState::Connected.is_connected());
+        assert!(!VpnState::Disconnected.is_connected());
     }
 }
