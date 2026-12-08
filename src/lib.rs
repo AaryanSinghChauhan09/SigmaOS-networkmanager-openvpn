@@ -494,29 +494,48 @@ impl OpenVpnManager {
         config: OpenVpnConfig,
     ) -> Result<(), VpnError> {
         config.validate()?;
-        self.profiles.lock().unwrap().insert(name.into(), config);
+        self.profiles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(name.into(), config);
         Ok(())
     }
 
     /// Save a profile without validation — used when importing `.ovpn`
     /// files whose credentials are supplied at connect time.
     pub fn import_profile(&self, name: impl Into<String>, config: OpenVpnConfig) {
-        self.profiles.lock().unwrap().insert(name.into(), config);
+        self.profiles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(name.into(), config);
     }
 
     /// Load a VPN profile
     pub fn load_profile(&self, name: &str) -> Option<OpenVpnConfig> {
-        self.profiles.lock().unwrap().get(name).cloned()
+        self.profiles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(name)
+            .cloned()
     }
 
     /// Delete a VPN profile
     pub fn delete_profile(&self, name: &str) -> bool {
-        self.profiles.lock().unwrap().remove(name).is_some()
+        self.profiles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(name)
+            .is_some()
     }
 
     /// List saved profiles
     pub fn list_profiles(&self) -> Vec<String> {
-        self.profiles.lock().unwrap().keys().cloned().collect()
+        self.profiles
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .keys()
+            .cloned()
+            .collect()
     }
 
     /// Connect using a saved profile
@@ -552,7 +571,7 @@ impl OpenVpnManager {
 
     /// Disconnect a connection
     pub fn disconnect(&self, conn_id: &str) -> Result<(), VpnError> {
-        let mut conns = self.connections.lock().unwrap();
+        let mut conns = self.connections.lock().unwrap_or_else(|e| e.into_inner());
         let conn = conns
             .get_mut(conn_id)
             .ok_or_else(|| VpnError::ConnectionNotFound(conn_id.to_string()))?;
@@ -562,12 +581,21 @@ impl OpenVpnManager {
 
     /// Get connection status
     pub fn get_connection(&self, conn_id: &str) -> Option<VpnConnection> {
-        self.connections.lock().unwrap().get(conn_id).cloned()
+        self.connections
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(conn_id)
+            .cloned()
     }
 
     /// List all connections
     pub fn list_connections(&self) -> Vec<VpnConnection> {
-        self.connections.lock().unwrap().values().cloned().collect()
+        self.connections
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .values()
+            .cloned()
+            .collect()
     }
 
     /// Get active connections
@@ -585,7 +613,7 @@ impl OpenVpnManager {
 
     /// Persist saved profiles to a JSON file.
     pub fn save_to(&self, path: &std::path::Path) -> Result<(), VpnError> {
-        let profiles = self.profiles.lock().unwrap();
+        let profiles = self.profiles.lock().unwrap_or_else(|e| e.into_inner());
         let json = serde_json::to_string_pretty(&*profiles)
             .map_err(|e| VpnError::InvalidConfig(format!("serialize: {e}")))?;
         std::fs::write(path, json)
@@ -598,7 +626,7 @@ impl OpenVpnManager {
             .map_err(|e| VpnError::InvalidConfig(format!("read {}: {e}", path.display())))?;
         let profiles: HashMap<String, OpenVpnConfig> = serde_json::from_str(&text)
             .map_err(|e| VpnError::InvalidConfig(format!("parse {}: {e}", path.display())))?;
-        *self.profiles.lock().unwrap() = profiles;
+        *self.profiles.lock().unwrap_or_else(|e| e.into_inner()) = profiles;
         Ok(())
     }
 }
