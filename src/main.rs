@@ -1,3 +1,4 @@
+#![forbid(unsafe_code)]
 //! SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI.
 //!
 //! Commands:
