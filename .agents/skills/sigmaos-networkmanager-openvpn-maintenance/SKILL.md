@@ -1,6 +1,6 @@
 ---
 name: sigmaos-networkmanager-openvpn-maintenance
-description: Maintain SigmaOS-networkmanager-openvpn (system): SigmaOS SigmaOS-networkmanager-openvpn component
+description: "Maintain SigmaOS-networkmanager-openvpn (system): SigmaOS SigmaOS-networkmanager-openvpn component"
 ---
 
 # SigmaOS-networkmanager-openvpn Maintenance & Parity Skill
