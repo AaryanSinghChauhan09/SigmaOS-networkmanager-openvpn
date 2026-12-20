@@ -3,7 +3,7 @@ name = "SigmaOS-networkmanager-openvpn"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS SigmaOS-networkmanager-openvpn component"
+description = "SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI"
 upstream = []
 
 [contract]
