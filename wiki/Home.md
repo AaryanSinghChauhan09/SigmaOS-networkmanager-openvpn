@@ -4,7 +4,7 @@ SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI.
 
 ## Overview
 
-`SigmaOS-networkmanager-openvpn` is a SigmaOS component repository. It follows the fleet-wide
+`SigmaOS-networkmanager-openvpn` — SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI. It follows the fleet-wide
 engineering principles: single responsibility, fail-fast errors, secure
 defaults, AAA-tested code, and SigmaOS identity only.
 
