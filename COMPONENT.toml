@@ -7,7 +7,7 @@ description = "SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI"
 upstream = []
 
 [contract]
-provides = ["component"]
+provides = ["networkmanager-openvpn", "sigmaos-networkmanager-openvpn"]
 depends_on = []
 
 [maturity]
