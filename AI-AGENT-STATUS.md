@@ -8,11 +8,11 @@ state. Regenerate rather than hand-editing; per-repo truth lives in
 
 - **Component:** SigmaOS-networkmanager-openvpn
 - **Description:** SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI
-- **Implementation:** Rust crate — 2 source file(s), ~1033 LOC
+- **Implementation:** Rust — 3 source file(s), ~1043 LOC + 1 shell script(s), ~77 LOC
 - **Language:** rust · **Maturity:** Implemented
 - **Tests:** `tests/` present · **CI workflows:** 2
 - **Last commit:** docs: sync generated status/readme from fleet state (2026-12-21)
-- **Working tree:** clean
+- **Working tree:** 1 uncommitted change(s)
 
 ## Connection status
 
