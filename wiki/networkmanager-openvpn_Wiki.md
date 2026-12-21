@@ -1,6 +1,6 @@
 # SigmaOS-networkmanager-openvpn Component Wiki
 
-SigmaOS SigmaOS-networkmanager-openvpn component
+SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI
 
 ## Component contract
 
