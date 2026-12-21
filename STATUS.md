@@ -4,7 +4,7 @@
 
 ## 1. Current Working Status
 
-- **Description:** SigmaOS SigmaOS-networkmanager-openvpn component
+- **Description:** SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI
 - **Working State:** **Implemented & Tested**
 - **Component Metadata:** Name `SigmaOS-networkmanager-openvpn` · Version `0.1.0` · Kind `component` · Category `Components`
 - **Declared Maturity:** `Implemented` | **Active Registry (`COMPONENTS-ACTIVE.toml`):** No
