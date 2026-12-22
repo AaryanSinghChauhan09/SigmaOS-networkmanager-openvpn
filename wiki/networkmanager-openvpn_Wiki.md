@@ -4,7 +4,7 @@ SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI
 
 ## Component contract
 
-- **Provides:** component
+- **Provides:** `networkmanager-openvpn`, `sigmaos-networkmanager-openvpn`
 - **Maturity:** Implemented
 - **Language:** rust
 
