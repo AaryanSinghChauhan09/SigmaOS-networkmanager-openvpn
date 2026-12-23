@@ -3,7 +3,7 @@ name = "networkmanager-openvpn"
 version = "0.1.0"
 edition = "2021"
 license = "GPL-3.0-or-later"
-description = "SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI"
+description = "OpenVPN profile manager CLI"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

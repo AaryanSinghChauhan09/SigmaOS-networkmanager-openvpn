@@ -3,7 +3,7 @@ name = "SigmaOS-networkmanager-openvpn"
 tier = 2
 stability = "beta"
 language = "rust"
-description = "SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI"
+description = "OpenVPN profile manager CLI"
 license = "GPL-3.0-or-later"
 upstream = []
 

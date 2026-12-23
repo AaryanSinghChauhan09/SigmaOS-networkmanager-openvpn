@@ -1,6 +1,6 @@
 # SigmaOS-networkmanager-openvpn
 
-- **Description:** SigmaOS-networkmanager-openvpn — OpenVPN profile manager CLI
+- **Description:** OpenVPN profile manager CLI
 - **Language:** rust · **Maturity:** Implemented
 - **Implementation:** Rust crate — 2 source file(s), ~1033 non-empty LOC
 - **Tests:** `tests/` present
